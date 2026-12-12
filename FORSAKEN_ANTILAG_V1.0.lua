@@ -1,7 +1,6 @@
-
 --==================================================
--- FORSAKEN ANTILAG V1.1
--- AUTO MATCH + REMOVE FOG + REMOVE SKY
+-- FORSAKEN ANTILAG V1.2
+-- AUTO MATCH + REMOVE FOG + REMOVE SKY + HITBOX
 --==================================================
 
 local Workspace = game:GetService("Workspace")
@@ -28,6 +27,7 @@ local Config = {
 local LowEnabled = false
 local ExtremeEnabled = false
 local VegetationEnabled = false
+local HitboxEnabled = false
 
 local RemoveFogEnabled = true
 local RemoveSkyEnabled = true
@@ -37,6 +37,9 @@ local Originals = {}
 local TerrainOriginals = {}
 local DetachedOriginals = {}
 local Processed = {}
+
+local HitboxOriginals = {}
+local HitboxConnection = nil
 
 local Queue = {}
 local QueueHead = 1
@@ -362,9 +365,7 @@ local function applyLowGraphics(object)
     if object:IsA("SurfaceAppearance") then
         detachObject(object)
     end
-end
-
---==================================================
+end--==================================================
 -- EXTREMELY LOW GRAPHICS
 --==================================================
 
@@ -531,6 +532,165 @@ local function applyRemoveSky()
 end
 
 --==================================================
+-- OPTIMIZAR HITBOX
+--==================================================
+
+local function hasHumanoidAncestor(object)
+    local current = object
+
+    while current and current ~= Workspace do
+        if current:IsA("Model")
+            and current:FindFirstChildOfClass("Humanoid") then
+            return true
+        end
+
+        current = current.Parent
+    end
+
+    return false
+end
+
+local function isTargetHitbox(object)
+    if not object:IsA("BasePart") then
+        return false
+    end
+
+    if hasHumanoidAncestor(object) then
+        return false
+    end
+
+    local objectName = string.lower(object.Name)
+    local namedHitbox = string.find(objectName, "hitbox", 1, true) ~= nil
+
+    local color = object.Color
+    local transparentRed =
+        object.Transparency > 0.1
+        and object.Transparency < 0.95
+        and color.R > 0.7
+        and color.G < 0.3
+
+    return namedHitbox or transparentRed
+end
+
+local function saveHitboxOriginal(object)
+    if HitboxOriginals[object] then
+        return
+    end
+
+    local success, properties = pcall(function()
+        return {
+            Transparency = object.Transparency,
+            CastShadow = object.CastShadow,
+            Material = object.Material,
+        }
+    end)
+
+    if success then
+        HitboxOriginals[object] = properties
+    end
+end
+
+local function processHitbox(object)
+    if not HitboxEnabled then
+        return
+    end
+
+    if not object or not object.Parent then
+        return
+    end
+
+    if not isTargetHitbox(object) then
+        return
+    end
+
+    if not HitboxOriginals[object] then
+        saveHitboxOriginal(object)
+    end
+
+    local success = pcall(function()
+        object.Transparency = 1
+        object.CastShadow = false
+        object.Material = Enum.Material.SmoothPlastic
+
+        if not object:FindFirstChild("HitboxLigera") then
+            local box = Instance.new("SelectionBox")
+            box.Name = "HitboxLigera"
+            box.Adornee = object
+            box.Color3 = Color3.fromRGB(255, 0, 0)
+            box.LineThickness = 0.03
+            box.SurfaceTransparency = 1
+            box.Parent = object
+        end
+    end)
+
+    if not success then
+        HitboxOriginals[object] = nil
+    end
+end
+
+local function restoreHitboxes()
+    if HitboxConnection then
+        HitboxConnection:Disconnect()
+        HitboxConnection = nil
+    end
+
+    for object, properties in pairs(HitboxOriginals) do
+        pcall(function()
+            if object and object.Parent then
+                object.Transparency = properties.Transparency
+                object.CastShadow = properties.CastShadow
+                object.Material = properties.Material
+
+                local box = object:FindFirstChild("HitboxLigera")
+
+                if box then
+                    box:Destroy()
+                end
+            end
+        end)
+    end
+
+    table.clear(HitboxOriginals)
+end
+
+local function setHitboxOptimization(value)
+    HitboxEnabled = value
+
+    if not value then
+        restoreHitboxes()
+        return
+    end
+
+    if not HitboxConnection then
+        HitboxConnection = Workspace.DescendantAdded:Connect(function(object)
+            task.defer(function()
+                task.wait()
+
+                if HitboxEnabled then
+                    processHitbox(object)
+                end
+            end)
+        end)
+    end
+
+    task.spawn(function()
+        local descendants = Workspace:GetDescendants()
+
+        for index, object in ipairs(descendants) do
+            if not HitboxEnabled then
+                break
+            end
+
+            processHitbox(object)
+
+            if index % Config.BatchSize == 0 then
+                task.wait(Config.BatchDelay)
+            end
+        end
+    end)
+end
+
+--==================================================
 -- PROCESAR OBJETOS
 --==================================================
 
@@ -665,9 +825,7 @@ local function startQueue()
             task.wait(Config.QueueDelay)
         end
     end)
-end
-
---==================================================
+    end--==================================================
 -- APLICAR CONFIGURACION
 --==================================================
 
@@ -695,6 +853,10 @@ local function applyCurrentSettings()
                 task.spawn(applyCharacter, player.Character)
             end
         end
+    end
+
+    if HitboxEnabled then
+        setHitboxOptimization(true)
     end
 end
 
@@ -910,6 +1072,8 @@ local function restoreAll()
     RemoveFogEnabled = false
     RemoveSkyEnabled = false
 
+    setHitboxOptimization(false)
+
     stopQueue()
     restoreChanges()
 
@@ -933,6 +1097,21 @@ if not success or not Library then
     return
 end
 
+local ThemeManager
+local SaveManager
+
+pcall(function()
+    ThemeManager = loadstring(
+        game:HttpGet(repo .. "addons/ThemeManager.lua")
+    )()
+end)
+
+pcall(function()
+    SaveManager = loadstring(
+        game:HttpGet(repo .. "addons/SaveManager.lua")
+    )()
+end)
+
 Library.ShowToggleFrameInKeybinds = true
 Library.ShowCustomCursor = true
 Library.NotifySide = "Right"
@@ -943,10 +1122,11 @@ Library.NotifySide = "Right"
 
 local Window = Library:CreateWindow({
     Title = "FORSAKEN ANTILAG",
-    Footer = "V1.1 | AUTO MATCH EDITION",
+    Footer = "V1.2 | AUTO MATCH EDITION",
     Center = true,
     AutoShow = true,
     Resizable = true,
+    NotifySide = "Right",
 })
 
 local MainTab = Window:AddTab("Home", "home")
@@ -1018,6 +1198,23 @@ Performance:AddToggle("RemoveSky", {
 })
 
 --==================================================
+-- OPTIMIZAR HITBOX
+--==================================================
+
+Performance:AddDivider()
+Performance:AddLabel("Hitbox")
+
+Performance:AddToggle("OptimizeHitbox", {
+    Text = "Optimizar Hitbox",
+    Tooltip = "Procesa hitboxes detectadas y restaura sus propiedades al desactivarse.",
+    Default = false,
+
+    Callback = function(Value)
+        setHitboxOptimization(Value)
+    end,
+})
+
+--==================================================
 -- SISTEMA AUTOMATICO
 --==================================================
 
@@ -1071,7 +1268,202 @@ Performance:AddLabel("Floor: #526B80")
 Performance:AddLabel("Wall: #71877B")
 Performance:AddLabel("Characters: Gray")
 Performance:AddLabel("Auto Match Detection")
-Performance:AddLabel("Remove Fog + Sky")
+Performance:AddLabel("Remove Fog + Sky")--==================================================
+-- UPDATES
+--==================================================
+
+local UpdatesTab = Window:AddTab("Updates", "list")
+local UpdatesGroup = UpdatesTab:AddLeftGroupbox("Update History")
+
+UpdatesGroup:AddLabel(
+    "FORSAKEN ANTILAG"
+)
+
+UpdatesGroup:AddDivider()
+
+UpdatesGroup:AddLabel(
+    "PROJECT START\n" ..
+    "• Inicio del sistema de optimización.\n" ..
+    "• Primeras funciones de reducción gráfica.\n" ..
+    "• Sistema de restauración de propiedades."
+)
+
+UpdatesGroup:AddDivider()
+
+UpdatesGroup:AddLabel(
+    "OPTIMIZATION UPDATES\n" ..
+    "• Low Graphics.\n" ..
+    "• Reducción de texturas y materiales.\n" ..
+    "• Escaneo de objetos por lotes.\n" ..
+    "• Cola para procesar objetos nuevos.\n" ..
+    "• Restauración de cambios visuales."
+)
+
+UpdatesGroup:AddDivider()
+
+UpdatesGroup:AddLabel(
+    "V1.1 — AUTO MATCH EDITION\n" ..
+    "• Extremely Low Graphics.\n" ..
+    "• Remover Vegetación.\n" ..
+    "• Remove Fog.\n" ..
+    "• Remove Sky.\n" ..
+    "• Detección automática de partidas.\n" ..
+    "• Optimización de personajes.\n" ..
+    "• Detección de cambios en el mapa."
+)
+
+UpdatesGroup:AddDivider()
+
+UpdatesGroup:AddLabel(
+    "V1.2 — HITBOX + OBSIDIAN UI\n" ..
+    "• Optimizar Hitbox.\n" ..
+    "• Procesamiento de hitboxes nuevas.\n" ..
+    "• Restauración de hitboxes.\n" ..
+    "• UI Settings oficial de Obsidian.\n" ..
+    "• Theme Manager.\n" ..
+    "• Save Manager.\n" ..
+    "• Historial de actualizaciones."
+)
+
+UpdatesGroup:AddDivider()
+
+UpdatesGroup:AddLabel(
+    "CURRENT VERSION: V1.2"
+)
+
+--==================================================
+-- UI SETTINGS OFICIAL DE OBSIDIAN
+--==================================================
+
+local UISettingsTab = Window:AddTab("UI Settings", "settings")
+
+local MenuGroup = UISettingsTab:AddGroupbox({
+    Side = "Left",
+    Name = "Menu",
+    IconName = "wrench"
+})
+
+MenuGroup:AddToggle("KeybindMenuOpen", {
+    Default = Library.KeybindFrame.Visible,
+    Text = "Open Keybind Menu",
+
+    Callback = function(Value)
+        Library.KeybindFrame.Visible = Value
+    end,
+})
+
+MenuGroup:AddToggle("KeybindMenuVisibilityControl", {
+    Default = false,
+    Text = "Keybind Menu Visibility",
+
+    Callback = function(Value)
+        Library.KeybindMenu:SetVisibilityControl(Value)
+    end,
+})
+
+MenuGroup:AddToggle("ShowCustomCursor", {
+    Text = "Custom Cursor",
+    Default = Library.ShowCustomCursor,
+
+    Callback = function(Value)
+        Library.ShowCustomCursor = Value
+    end,
+})
+
+MenuGroup:AddToggle("AlwaysOnTop", {
+    Text = "Always On Top",
+    Default = Window.AlwaysOnTop,
+
+    Callback = function(Value)
+        Window:SetAlwaysOnTop(Value)
+    end,
+})
+
+MenuGroup:AddDropdown("NotificationSide", {
+    Values = {"Left", "Right"},
+    Default = "Right",
+    Text = "Notification Side",
+
+    Callback = function(Value)
+        Library:SetNotifySide(Value)
+    end,
+})
+
+MenuGroup:AddDropdown("DPIDropdown", {
+    Values = {
+        "50%", "75%", "100%", "125%",
+        "150%", "175%", "200%"
+    },
+
+    Default = "100%",
+    Text = "DPI Scale",
+
+    Callback = function(Value)
+        Value = Value:gsub("%%", "")
+        local DPI = tonumber(Value)
+
+        if DPI then
+            Library:SetDPIScale(DPI)
+        end
+    end,
+})
+
+MenuGroup:AddSlider("UICornerSlider", {
+    Text = "Corner Radius",
+    Default = Library.CornerRadius,
+    Min = 0,
+    Max = 20,
+    Rounding = 0,
+
+    Callback = function(Value)
+        Window:SetCornerRadius(Value)
+    end,
+})
+
+MenuGroup:AddDivider()
+
+MenuGroup:AddLabel("Menu bind")
+    :AddKeyPicker("MenuKeybind", {
+        Default = "RightShift",
+        NoUI = true,
+        Text = "Menu keybind",
+    })
+
+MenuGroup:AddButton("Unload", function()
+    restoreAll()
+    Library:Unload()
+end)
+
+Library.ToggleKeybind = Library.Options.MenuKeybind
+
+--==================================================
+-- THEMEMANAGER Y SAVEMANAGER OFICIALES
+--==================================================
+
+if ThemeManager and SaveManager then
+    pcall(function()
+        ThemeManager:SetLibrary(Library)
+        SaveManager:SetLibrary(Library)
+
+        SaveManager:IgnoreThemeSettings()
+        SaveManager:SetIgnoreIndexes({"MenuKeybind"})
+
+        ThemeManager:SetFolder("ForsakenAntilag")
+        SaveManager:SetFolder("ForsakenAntilag")
+        SaveManager:SetSubFolder("Forsaken")
+
+        SaveManager:BuildConfigSection(UISettingsTab)
+        ThemeManager:ApplyToTab(UISettingsTab)
+
+        SaveManager:LoadAutoloadConfig()
+    end)
+else
+    Library:Notify({
+        Title = "FORSAKEN ANTILAG",
+        Description = "No se pudieron cargar los complementos de UI Settings.",
+        Time = 5,
+    })
+end
 
 --==================================================
 -- INICIO
@@ -1087,10 +1479,10 @@ end
 
 startAutoDetection()
 
-print("FORSAKEN ANTILAG V1.1 cargado correctamente.")
+print("FORSAKEN ANTILAG V1.2 cargado correctamente.")
 
 Library:Notify({
     Title = "FORSAKEN ANTILAG",
-    Description = "V1.1 cargado correctamente.",
+    Description = "V1.2 cargado correctamente.",
     Time = 5,
 })
