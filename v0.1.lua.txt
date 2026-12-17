@@ -4973,7 +4973,7 @@ end
 --
 
 local function getAimPart(model)
-    if Settings.AimPart == "Cabeza" then
+    if Settings.AimPart == "Head" then
         return model:FindFirstChild("Head")
             or model:FindFirstChild("HumanoidRootPart")
     end
@@ -5618,7 +5618,7 @@ end
 
 local Tab = Window:AddTab("Killers", "crosshair")
 local Main = Tab:AddLeftGroupbox("Lock")
-local Target = Tab:AddRightGroupbox("Objetivo")
+local Target = Tab:AddRightGroupbox("Targeting")
 
 Main:AddToggle("KL_Master", {
     Text = "Killer Aimlock",
@@ -5680,15 +5680,8 @@ Main:AddToggle("KL_LockPosition", {
     end,
 })
 
-Main:AddButton({
-    Text = "Soltar objetivo (elegir otro)",
-    Func = function()
-        CurrentTarget = nil
-    end,
-})
-
 Main:AddToggle("KL_OnlyIfKiller", {
-    Text = "Solo si soy Killer",
+    Text = "Killer Only",
     Default = true,
     Callback = function(Value)
         Settings.OnlyIfKiller = Value
@@ -5760,7 +5753,7 @@ Main:AddSlider("KL_PingPercent", {
 })
 
 Target:AddSlider("KL_MaxRange", {
-    Text = "Rango maximo (studs)",
+    Text = "Max Range (studs)",
     Default = Settings.MaxRange,
     Min = 10,
     Max = 300,
@@ -5781,7 +5774,7 @@ Target:AddDropdown("KL_TargetMode", {
 
 Target:AddDropdown("KL_AimPart", {
     Text = "Aimlock Part",
-    Values = {"Torso", "Cabeza"},
+    Values = {"Torso", "Head"},
     Default = 1,
     Callback = function(Value)
         Settings.AimPart = Value
@@ -5826,8 +5819,8 @@ end
 
 local ESPTab = Window:AddTab("ESP", "eye")
 local ESPMain = ESPTab:AddLeftGroupbox("ESP")
-local ESPInfo = ESPTab:AddRightGroupbox("Informacion")
-local ESPStyle = ESPTab:AddLeftGroupbox("Estilo")
+local ESPInfo = ESPTab:AddRightGroupbox("Info")
+local ESPStyle = ESPTab:AddLeftGroupbox("Style")
 
 ESPMain:AddToggle("ESPEnabled", {
     Text = "ESP",
@@ -5909,16 +5902,6 @@ ESPMain:AddToggle("ESPGifts", {
     end,
 })
 
-ESPMain:AddToggle("EventAutoRadius", {
-    Text = "Radio automatico (real)",
-    Tooltip = "Usa el radio que encuentre en la planta. Si no hay, usa el manual.",
-    Default = true,
-
-    Callback = function(Value)
-        EventSettings.AutoRadius = Value
-    end,
-})
-
 ESPMain:AddToggle("EventStrictPlants", {
     Text = "Plant Filter [Strict]",
     Tooltip = "Solo plantas con prompt, hitbox, sensor o atributos. Si no sale ninguna, apagalo.",
@@ -5931,7 +5914,7 @@ ESPMain:AddToggle("EventStrictPlants", {
 })
 
 ESPMain:AddSlider("EventPlantRadius", {
-    Text = "Radio manual plantas (studs)",
+    Text = "Plant Radius (studs)",
     Default = EventSettings.PlantRadius,
     Min = 5,
     Max = 150,
@@ -5952,50 +5935,6 @@ ESPMain:AddSlider("EventScanRate", {
 
     Callback = function(Value)
         EventSettings.ScanRate = Value
-    end,
-})
-
-ESPMain:AddInput("EventPlantWords", {
-    Text = "Palabras extra (plantas)",
-    Default = "",
-    Placeholder = "ej: vine, thorn",
-    Finished = true,
-
-    Callback = function(Value)
-        setExtraKeywords("Plant", Value)
-    end,
-})
-
-ESPMain:AddInput("EventGiftWords", {
-    Text = "Palabras extra (regalos)",
-    Default = "",
-    Placeholder = "ej: box, candy",
-    Finished = true,
-
-    Callback = function(Value)
-        setExtraKeywords("Gift", Value)
-    end,
-})
-
-ESPMain:AddButton({
-    Text = "Medir distancia a planta",
-
-    Func = function()
-        local distance = measurePlantRange()
-
-        if distance then
-            -- guarda la medida como radio manual y desactiva el automatico
-            pcall(function()
-                Library.Options.EventPlantRadius:SetValue(distance)
-            end)
-
-            pcall(function()
-                Library.Toggles.EventAutoRadius:SetValue(false)
-            end)
-
-            EventSettings.PlantRadius = distance
-            EventSettings.AutoRadius = false
-        end
     end,
 })
 
@@ -6031,7 +5970,7 @@ ESPInfo:AddToggle("ESPShowDistance", {
 })
 
 ESPStyle:AddToggle("ESPHighlight", {
-    Text = "Resaltar cuerpo",
+    Text = "Body Highlight",
     Tooltip = "Contorno y relleno a traves de las paredes.",
     Default = true,
 
@@ -6081,7 +6020,7 @@ pcall(function()
 end)
 
 pcall(function()
-    ESPStyle:AddLabel("Generador 0%"):AddColorPicker("ESPGenLowColor", {
+    ESPStyle:AddLabel("Generator 0%"):AddColorPicker("ESPGenLowColor", {
         Default = GenSettings.LowColor,
         Title = "Generador al inicio",
 
@@ -6092,7 +6031,7 @@ pcall(function()
 end)
 
 pcall(function()
-    ESPStyle:AddLabel("Generador 50%"):AddColorPicker("ESPGenMidColor", {
+    ESPStyle:AddLabel("Generator 50%"):AddColorPicker("ESPGenMidColor", {
         Default = GenSettings.MidColor,
         Title = "Generador a la mitad",
 
@@ -6103,7 +6042,7 @@ pcall(function()
 end)
 
 pcall(function()
-    ESPStyle:AddLabel("Generador 100%"):AddColorPicker("ESPGenDoneColor", {
+    ESPStyle:AddLabel("Generator 100%"):AddColorPicker("ESPGenDoneColor", {
         Default = GenSettings.DoneColor,
         Title = "Generador completo",
 
@@ -6114,7 +6053,7 @@ pcall(function()
 end)
 
 pcall(function()
-    ESPStyle:AddLabel("Color Botiquin"):AddColorPicker("ESPMedkitColor", {
+    ESPStyle:AddLabel("Medkit Color"):AddColorPicker("ESPMedkitColor", {
         Default = ItemSettings.MedkitColor,
         Title = "Color Botiquin",
 
@@ -6136,7 +6075,7 @@ pcall(function()
 end)
 
 pcall(function()
-    ESPStyle:AddLabel("Color Planta Azure"):AddColorPicker("ESPPlantColor", {
+    ESPStyle:AddLabel("Azure Plant Color"):AddColorPicker("ESPPlantColor", {
         Default = EventSettings.PlantColor,
         Title = "Color Planta Azure",
 
@@ -6147,7 +6086,7 @@ pcall(function()
 end)
 
 pcall(function()
-    ESPStyle:AddLabel("Color Regalo"):AddColorPicker("ESPGiftColor", {
+    ESPStyle:AddLabel("Gift Color"):AddColorPicker("ESPGiftColor", {
         Default = EventSettings.GiftColor,
         Title = "Color Regalo",
 
@@ -6182,9 +6121,9 @@ if getSprintModule() and SprintOriginals then
     end
 end
 
-local StaminaTab = Window:AddTab("Estamina", "zap")
-local StaminaGroup = StaminaTab:AddLeftGroupbox("Estamina")
-local StaminaInfo = StaminaTab:AddRightGroupbox("Informacion")
+local StaminaTab = Window:AddTab("Stamina", "zap")
+local StaminaGroup = StaminaTab:AddLeftGroupbox("Stamina")
+local StaminaInfo = StaminaTab:AddRightGroupbox("Info")
 
 StaminaGroup:AddToggle("StaminaInfinite", {
     Text = "Stamina [Infinite]",
@@ -6223,7 +6162,7 @@ StaminaGroup:AddInput("StaminaMax", {
 })
 
 StaminaGroup:AddSlider("StaminaLoss", {
-    Text = "Gasto (mayor = se gasta mas rapido)",
+    Text = "Drain Rate",
     Default = math.clamp(StaminaSettings.Loss, 0, 100),
     Min = 0,
     Max = 100,
@@ -6235,7 +6174,7 @@ StaminaGroup:AddSlider("StaminaLoss", {
 })
 
 StaminaGroup:AddSlider("StaminaGain", {
-    Text = "Recuperacion (mayor = mas rapido)",
+    Text = "Regen Rate",
     Default = math.clamp(StaminaSettings.Gain, 0, 1000),
     Min = 0,
     Max = 1000,
@@ -6258,14 +6197,6 @@ StaminaGroup:AddSlider("StaminaSpeed", {
     end,
 })
 
-StaminaGroup:AddButton({
-    Text = "Llenar estamina ahora",
-
-    Func = function()
-        fillStamina()
-    end,
-})
-
 StaminaInfo:AddLabel(
     "Estamina inf: la estamina se mantiene siempre en el maximo.",
     true
@@ -6285,8 +6216,8 @@ StaminaInfo:AddLabel(
 -- PESTANA AJUSTES
 --==================================================
 
-local SettingsTab = Window:AddTab("Ajustes", "settings")
-local NotifyGroup = SettingsTab:AddLeftGroupbox("Notificaciones")
+local SettingsTab = Window:AddTab("Settings", "settings")
+local NotifyGroup = SettingsTab:AddLeftGroupbox("Notifications")
 
 NotifyGroup:AddToggle("NotifyCustom", {
     Text = "Notifications [Custom]",
@@ -6299,7 +6230,7 @@ NotifyGroup:AddToggle("NotifyCustom", {
 })
 
 NotifyGroup:AddSlider("NotifyTime", {
-    Text = "Duracion (segundos)",
+    Text = "Duration (s)",
     Default = NotifySettings.Time,
     Min = 1,
     Max = 10,
@@ -6311,7 +6242,7 @@ NotifyGroup:AddSlider("NotifyTime", {
 })
 
 pcall(function()
-    NotifyGroup:AddLabel("Color del borde"):AddColorPicker("NotifyBorderColor", {
+    NotifyGroup:AddLabel("Border Color"):AddColorPicker("NotifyBorderColor", {
         Default = NotifySettings.BorderColor,
         Title = "Color del borde",
 
@@ -6322,7 +6253,7 @@ pcall(function()
 end)
 
 NotifyGroup:AddButton({
-    Text = "Probar notificacion",
+    Text = "Test Notification",
 
     Func = function()
         NotifyFn("Asi se ve una notificacion.")
@@ -6350,7 +6281,7 @@ end)
 
 pcall(function()
     MenuGroup:AddToggle("ShowCustomCursor", {
-        Text = "Cursor personalizado",
+        Text = "Custom Cursor",
         Default = true,
 
         Callback = function(Value)
@@ -6363,7 +6294,7 @@ pcall(function()
     MenuGroup:AddDropdown("NotificationSide", {
         Values = {"Left", "Right"},
         Default = "Right",
-        Text = "Lado de notificaciones",
+        Text = "Notification Side",
 
         Callback = function(Value)
             Library:SetNotifySide(Value)
@@ -6375,7 +6306,7 @@ pcall(function()
     MenuGroup:AddDropdown("DPIDropdown", {
         Values = {"50%", "75%", "100%", "125%", "150%", "175%", "200%"},
         Default = "100%",
-        Text = "Tamano del menu (DPI)",
+        Text = "Menu Size (DPI)",
 
         Callback = function(Value)
             Value = Value:gsub("%%", "")
@@ -6390,7 +6321,7 @@ pcall(function()
     MenuGroup:AddLabel("Tecla del menu"):AddKeyPicker("MenuKeybind", {
         Default = "RightControl",
         NoUI = true,
-        Text = "Tecla del menu",
+        Text = "Menu Keybind",
     })
 
     Library.ToggleKeybind = Library.Options.MenuKeybind
