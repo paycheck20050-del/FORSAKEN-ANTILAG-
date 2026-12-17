@@ -3455,9 +3455,10 @@ MainGroup:AddSlider("AccelFactor", {
     finishChance()
 
     -- GUEST 1337
-    local GuestGroup, finishGuest = createFoldBox("Guest 1337 | Auto Block", "user")
-    local GuestTiming, finishGuestTiming = createFoldBox("Guest 1337 | Timing & Filters", "user")
-    local GuestParry, finishGuestParry = createFoldBox("Guest 1337 | Auto Parry", "user")
+    local GuestGroup, finishGuest = createFoldBox("Guest 1337", "user")
+    -- todas las opciones van dentro de una sola caja
+    local GuestTiming = GuestGroup
+    local GuestParry = GuestGroup
 
     -- Mini Block (Auto Block + Auto Parry), integrado desde MiniBlock.lua
     do
@@ -4869,8 +4870,6 @@ MainGroup:AddSlider("AccelFactor", {
     end
 
     finishGuest()
-    finishGuestTiming()
-    finishGuestParry()
 end
 
 --==================================================
